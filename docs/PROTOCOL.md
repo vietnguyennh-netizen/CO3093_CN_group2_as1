@@ -4,8 +4,8 @@
 
 ### Core Architecture & Technical Premises
 
-- **Transport Foundation:** The system uses standard TCP connections, establishing a single dedicated link for each connected client. Because TCP guarantees that data arrives safely and in the correct order, the protocol itself does not include any error recovery or retransmission tools.
-- **Data Delivery Method:** Every text message and data file is sent through a central server, which functions as a standard message forwarder.
+- **Transport Foundation:** The system uses standard TCP connections for control/messaging and UDP for heartbeat/discovery and reliable file chunk transfer (`FILE_DATA` / `FILE_ACK`).
+- **Data Delivery Method:** Every text message and file control message is sent through a central server, while file chunks are transferred over UDP with application-layer sequence numbers, sliding window, ACKs, and retransmission.
 - **Numeric Formatting:** Every multi-byte number inside the fixed header is organized using big-endian format, matching traditional network byte alignment.
 - **Text Standardization:** All textual data and string variables must use standard UTF-8 encoding.
 - **Port Assignment:** The system listens on TCP port 5000 by default, though developers can modify this parameter if necessary.
@@ -52,34 +52,35 @@ _Direction notation:_ `C -> S` indicates client to server transmission, `S -> C`
 
 #### Table 3: Complete Message Types List
 
-|           Hex Code           | Message Name |   Direction   | Payload | Description                           |
-| :--------------------------: | :----------- | :-----------: | :-----: | :------------------------------------ |
-|     **Connection Group**     |              |               |         |                                       |
-|             0x01             | CONNECT      |    C -> S     |  JSON   | Request connection                    |
-|             0x02             | CONN_OK      |    S -> C     |  JSON   | Connection successful                 |
-|             0x03             | QUIT         | Bidirectional |  Empty  | Quit / Leave (standard command style) |
-|             0x04             | ERROR        |    S -> C     |  JSON   | Report error                          |
-|       **Login Group**        |              |               |         |                                       |
-|             0x10             | LOGIN        |    C -> S     |  JSON   | Send user/pass to enter               |
-|             0x11             | LOGIN_OK     |    S -> C     |  JSON   | Login successful                      |
-|             0x12             | LOGIN_FAIL   |    S -> C     |  JSON   | Wrong password, try again             |
-| **Friends / Presence Group** |              |               |         |                                       |
-|             0x20             | USERS        | Bidirectional |  JSON   | Online users list                     |
-|             0x21             | USER_IN      |    S -> C     |  JSON   | Someone entered (IN)                  |
-|             0x22             | USER_OUT     |    S -> C     |  JSON   | Someone left (OUT)                    |
-|             0x23             | PING         | Bidirectional |  Empty  | Ask "Still there?"                    |
-|             0x24             | PONG         | Bidirectional |  Empty  | Answer "Still here!"                  |
-|             0x25             | STATUS       | Bidirectional |  JSON   | Change status (Online/Busy/Away)      |
-|     **Messaging Group**      |              |               |         |                                       |
-|             0x30             | CHAT         | Bidirectional |  JSON   | Public room chat (Broadcast)          |
-|             0x31             | DM           | Bidirectional |  JSON   | Direct Message (Private)              |
-|             0x32             | TYPING       | Bidirectional |  JSON   | Typing status...                      |
-|   **File Transfer Group**    |              |               |         |                                       |
-|             0x40             | FILE_SEND    | Bidirectional |  JSON   | Want to send this file                |
-|             0x41             | FILE_OK      | Bidirectional |  JSON   | Agree to receive file                 |
-|             0x42             | FILE_NO      | Bidirectional |  JSON   | Decline to receive file               |
-|             0x43             | FILE_DATA    | Bidirectional | Binary  | Raw file data chunks                  |
-|             0x44             | FILE_DONE    | Bidirectional |  JSON   | File transfer finished (DONE)         |
+|           Hex Code           | Message Name |   Direction   | Payload | Description                                      |
+| :--------------------------: | :----------- | :-----------: | :-----: | :----------------------------------------------- |
+|     **Connection Group**     |              |               |         |                                                  |
+|             0x01             | CONNECT      |    C -> S     |  JSON   | Request connection                               |
+|             0x02             | CONN_OK      |    S -> C     |  JSON   | Connection successful                            |
+|             0x03             | QUIT         | Bidirectional |  Empty  | Quit / Leave (standard command style)            |
+|             0x04             | ERROR        |    S -> C     |  JSON   | Report error                                     |
+|       **Login Group**        |              |               |         |                                                  |
+|             0x10             | LOGIN        |    C -> S     |  JSON   | Send user/pass to enter                          |
+|             0x11             | LOGIN_OK     |    S -> C     |  JSON   | Login successful                                 |
+|             0x12             | LOGIN_FAIL   |    S -> C     |  JSON   | Wrong password, try again                        |
+| **Friends / Presence Group** |              |               |         |                                                  |
+|             0x20             | USERS        | Bidirectional |  JSON   | Online users list                                |
+|             0x21             | USER_IN      |    S -> C     |  JSON   | Someone entered (IN)                             |
+|             0x22             | USER_OUT     |    S -> C     |  JSON   | Someone left (OUT)                               |
+|             0x23             | PING         | Bidirectional |  Empty  | Ask "Still there?"                               |
+|             0x24             | PONG         | Bidirectional |  Empty  | Answer "Still here!"                             |
+|             0x25             | STATUS       | Bidirectional |  JSON   | Change status (Online/Busy/Away)                 |
+|     **Messaging Group**      |              |               |         |                                                  |
+|             0x30             | CHAT         | Bidirectional |  JSON   | Public room chat (Broadcast)                     |
+|             0x31             | DM           | Bidirectional |  JSON   | Direct Message (Private)                         |
+|             0x32             | TYPING       | Bidirectional |  JSON   | Typing status...                                 |
+|   **File Transfer Group**    |              |               |         |                                                  |
+|             0x40             | FILE_SEND    | Bidirectional |  JSON   | Want to send this file                           |
+|             0x41             | FILE_OK      | Bidirectional |  JSON   | Agree to receive file                            |
+|             0x42             | FILE_NO      | Bidirectional |  JSON   | Decline to receive file                          |
+|             0x43             | FILE_DATA    | Bidirectional | Binary  | Raw file data chunks (4B file_id + chunk_bytes)  |
+|             0x44             | FILE_DONE    | Bidirectional |  JSON   | File transfer finished (DONE)                    |
+|             0x45             | FILE_ACK     | Bidirectional |  JSON   | Acknowledge received file chunk over UDP         |
 
 ---
 
@@ -100,7 +101,7 @@ Magic  Ver Type Flag Rsv   Seq       Length = 27
 
 ---
 
-### JSON Payload Schemas per Message Type
+### JSON & Binary Payload Schemas per Message Type
 
 **CONNECT (0x01)**
 
@@ -264,6 +265,15 @@ Magic  Ver Type Flag Rsv   Seq       Length = 27
 }
 ```
 
+**FILE_DATA (0x43) — Binary Payload Layout (`Flags` includes `BIN = 0x04`, last chunk includes `EOM = 0x01`)**
+
+```text
++-----------------------+------------------------------------+
+| file_id (4 bytes, !I) | raw_chunk_bytes (0 .. chunk_size)  |
++-----------------------+------------------------------------+
+Header Seq = chunk index (0, 1, 2, ...)
+```
+
 **FILE_DONE (0x44)**
 
 ```json
@@ -273,6 +283,15 @@ Magic  Ver Type Flag Rsv   Seq       Length = 27
   "ok": true
 }
 ```
+
+**FILE_ACK (0x45)**
+
+```json
+{
+  "file_id": 105
+}
+```
+_(Note: Header `Seq` mirrors the acknowledged chunk's `Seq` number)_
 
 ---
 
