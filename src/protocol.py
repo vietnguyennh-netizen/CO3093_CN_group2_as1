@@ -62,28 +62,34 @@ def decode_json(data: bytes):
     """Parse a JSON body; returns {} for an empty body."""
     if not data:
         return {}
-    return json.loads(data.decode("utf-8"))
+    try:
+        return json.loads(data.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as e:
+        raise ValueError(f"Malformed JSON or invalid UTF-8 payload: {e}")
 
 
-def build_header(mtype: int, seq: int, length: int, flags: int = 0, stream: int = 0) -> bytes:
-    return struct.pack(HEADER_FORMAT, MAGIC, VERSION, mtype, flags, stream, seq & 0xFFFF, length)
+
+def build_header(mtype: int, seq: int, length: int, flags: int = 0, rsv: int = 0) -> bytes:
+    return struct.pack(HEADER_FORMAT, MAGIC, VERSION, mtype, flags, rsv, seq & 0xFFFF, length)
 
 
 def pack_packet(mtype: int, seq: int, body: dict | str | bytes | None = None,
-                flags: int = 0, stream: int = 0) -> bytes:
+                flags: int = 0, rsv: int = 0) -> bytes:
     """Plain (unencrypted) packet = header + payload. Mostly useful for tests/debugging;
     the real transport encrypts the payload (see transport.py / crypto.py)."""
     payload = encode_body(body)
-    return build_header(mtype, seq, len(payload), flags, stream) + payload
+    return build_header(mtype, seq, len(payload), flags, rsv) + payload
 
 
 def unpack_header(header_bytes: bytes):
-    """Returns (mtype, flags, stream, seq, length)."""
+    """Returns (mtype, flags, rsv, seq, length)."""
     if len(header_bytes) < HEADER_SIZE:
         raise ValueError("Header size too small")
-    magic, ver, mtype, flags, stream, seq, length = struct.unpack(HEADER_FORMAT, header_bytes[:HEADER_SIZE])
+    magic, ver, mtype, flags, rsv, seq, length = struct.unpack(HEADER_FORMAT, header_bytes[:HEADER_SIZE])
     if magic != MAGIC or ver != VERSION:
         raise ValueError("Invalid Magic or Protocol Version")
     if length > MAX_PAYLOAD_SIZE + 64:
         raise ValueError("Length field too large")
-    return mtype, flags, stream, seq, length
+    if mtype not in MSG_NAMES:
+        raise ValueError(f"Unknown Message Type: {mtype}")
+    return mtype, flags, rsv, seq, length
