@@ -1,6 +1,6 @@
 # VCP/1 Protocol Specification Document
 
-**VCP/1** (Virtual Collaboration Protocol Version 1) is a custom application-layer protocol built for real-time messaging, active user discovery, and reliable streaming/file transfer over local networks. This specification acts as a clear, binding contract between the client and the server.
+**VCP/1** (Vieatnam Chat Protocol Version 1) is a custom application-layer protocol built for real-time messaging, active user discovery, and reliable streaming/file transfer over local networks. This specification acts as a clear, binding contract between the client and the server.
 
 ### Core Architecture & Technical Premises
 
