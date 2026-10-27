@@ -5,6 +5,8 @@ import time
 import protocol
 import config
 import socket 
+import auth
+import user_manager
 class Session:
     def __init__(self, conn, addr):
         self.conn = conn
@@ -49,7 +51,7 @@ def read_packet(conn: socket.socket):
     body = recv_exact(conn, length)
     return mtype, seq, body
 
-def handle_client(sess : Session):
+def handle_client(sess : Session, manager):
     # Purpose: Handle client session in a separate thread
     try:
         config.log("INFO", f"Handling client {sess.addr}, endpoint: {sess.conn.getsockname()}")
@@ -70,7 +72,10 @@ def handle_client(sess : Session):
                 finally:
                     sess.send_lock.release()
                 sess.state = config.STATE_HANDSHAKEN
-
+            elif (mtype == protocol.MSG_LOGIN and sess.state == config.STATE_HANDSHAKEN):
+                # Purpose: Handle the login request
+                config.log("INFO", f"LOGIN from {sess.addr} -> LOGIN_OK or LOGIN_FAIL")
+                
             else:
                 config.log("INFO", f"Received message type {mtype} from {sess.addr}, seq: {seq}, length: {len(body)}")
                 packet = protocol.pack_packet(protocol.MSG_ERROR, seq, {"error": "Unexpected message type"})
@@ -105,6 +110,7 @@ def main():
 
     sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    manager = user_manager.UserManager()
 
     try:
         # Bind the socket to the specified host and port, and start listening for incoming connections
@@ -126,7 +132,7 @@ def main():
             conn, addr = sock.accept()
             sess = Session(conn, addr)
             # Create a new thread to handle the client session
-            client_thread = threading.Thread(target=handle_client, args=(sess,), daemon=True)
+            client_thread = threading.Thread(target=handle_client, args=(sess, manager), daemon=True)
             client_thread.start()
     except OSError as e:
         config.log("ERROR", f"Error accepting connections: {e}")
