@@ -6,6 +6,7 @@ class UserManager:
         self.sessions = {}  # Dictionary to hold active sessions, keyed by lowercase username
         self.lock = threading.Lock()  # Lock for thread-safe access to the sessions dictionary
 
+        self.transfers = {}  # Dictionary to hold file transfer records, keyed by file_id
     def add_session(self, username: str, session) ->bool:
         # Purpose: Add new session, check and insert into sessions dictionary
         username_lower = username.lower()
@@ -48,3 +49,28 @@ class UserManager:
         finally:
             self.lock.release()
 
+    def record_transfer(self, file_id, from_user, to_user):
+        # Purpose: record a file transfer between users
+        try:
+            self.lock.acquire()
+            self.transfers[file_id] = (from_user, to_user)
+        finally:
+            self.lock.release()
+
+    def get_transfer(self, file_id):
+        try:
+            self.lock.acquire()
+            return self.transfers.get(file_id)
+        finally:
+            self.lock.release()
+
+    def get_endpoint(self, username):
+        username_lower = username.lower()
+        try:
+            self.lock.acquire()
+            session = self.sessions.get(username_lower)
+            if session is None or session.udp_port is None:
+                return None
+            return (session.addr[0], session.udp_port)
+        finally:
+            self.lock.release()
