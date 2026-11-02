@@ -532,10 +532,6 @@ class ClientCore:
                             raise ConnectionError("connection lost")
                         time.sleep(0.002)
 
-                    file_flags = P.FLAG_BIN | P.FLAG_RELIABLE
-                    if idx == total - 1:
-                        file_flags |= P.FLAG_EOM
-
                     if not ch.send(P.MSG_FILE_DATA, struct.pack("!II", fid, idx) + chunk, stream=stream):
                         raise ConnectionError("connection lost")
                     idx += 1
