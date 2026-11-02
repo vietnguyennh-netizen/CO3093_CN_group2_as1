@@ -37,15 +37,14 @@ Each datagram / frame consists of a fixed **12-byte header**, followed by a vari
 | **Seq**    |   6    | 2 bytes | uint16  | Sequence number (`0–65535`, wraps around). Used for reliable ordering and packet loss tracking. |
 | **Length** |   8    | 4 bytes | uint32  | Total byte size of the payload (includes the 28-byte GCM overhead if encrypted).                |
 
-#### Table 2: Flags Field Bitmask (Updated)
+#### Table 2: Flags Field Bitmask
 
-|   Bit   |  Mask  |     Name     | Description                                                                                  |
-| :-----: | :----: | :----------: | :------------------------------------------------------------------------------------------- |
-|  **0**  | `0x01` | **RELIABLE** | **Reliable:** Packet is sequenced, requires an explicit ACK, and is retransmitted if lost.   |
-|  **1**  | `0x02` |   **EOM**    | **End-of-Message:** Indicates the final chunk/packet of a fragmented message or file stream. |
-|  **2**  | `0x04` |   **ENC**    | **Encrypted:** Indicates the payload is encrypted with AES-256-GCM.                          |
-|  **3**  | `0x08` |   **BIN**    | **Binary:** Indicates payload contains raw binary data rather than serialized JSON.          |
-| **4–7** |   -    |      -       | Reserved for future extensions (must be transmitted as `0`).                                 |
+| Bit |   Mask | Name       | Description                                                      |
+| --: | -----: | ---------- | ---------------------------------------------------------------- |
+|   0 | `0x01` | `RELIABLE` | Packet is sequenced, requires ACK, and is retransmitted if lost. |
+|   1 | `0x02` | Reserved   | Reserved for future extensions; currently unused.                |
+|   2 | `0x04` | `ENC`      | Payload is encrypted and authenticated by AEAD.                  |
+| 3–7 |      — | Reserved   | Reserved for future extensions; currently unused.                |
 
 ---
 
