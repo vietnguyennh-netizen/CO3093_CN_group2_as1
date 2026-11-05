@@ -30,12 +30,15 @@ class WebUI:
         self.srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         self.srv.bind((host, port))
         self.srv.listen(32)
+        self.srv.settimeout(0.5)
         self.running = True
 
     def serve_forever(self):
         while self.running:
             try:
                 conn, _ = self.srv.accept()
+            except socket.timeout:
+                continue
             except OSError:
                 break
             threading.Thread(target=self._handle, args=(conn,), daemon=True).start()

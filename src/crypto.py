@@ -220,43 +220,7 @@ def decrypt_payload(encrypted_payload: bytes, key: bytes | str = DEFAULT_SHARED_
         raise ValueError(f"Integrity check failed: {e}") from e
 
 
-# =====================================================================
-# 16-BIT INTERNET CHECKSUM (RFC 1071 / STANDALONE REFERENCE IMPLEMENTATION)
-# Note: For production transmission, the AES-GCM AEAD Tag (16 bytes) provides
-# cryptographically secure integrity verification (corrupted packets are
-# dropped by Endpoint._open() with no ACK -> triggering rdt3.0 retransmission).
-# This implementation is maintained for verification and unit tests.
-# =====================================================================
 
-def compute_internet_checksum(data: bytes) -> int:
-    """
-    Compute 16-bit Internet Checksum (One's complement sum) per RFC 1071:
-    1. Divide data into 16-bit words (big-endian), pad with 0x00 if odd length.
-    2. Sum all 16-bit words with wraparound carryout from the MSB.
-    3. Take bitwise one's complement (~total & 0xFFFF).
-    """
-    if not isinstance(data, (bytes, bytearray, memoryview)):
-        raise TypeError("data must be bytes-like")
-
-    data_bytes = bytes(data)
-    if len(data_bytes) % 2 == 1:
-        data_bytes += b"\x00"
-
-    total = 0
-    for i in range(0, len(data_bytes), 2):
-        word = (data_bytes[i] << 8) | data_bytes[i + 1]
-        total += word
-        total = (total & 0xFFFF) + (total >> 16)
-
-    total = (total & 0xFFFF) + (total >> 16)
-    return (~total) & 0xFFFF
-
-
-def verify_internet_checksum(data: bytes, expected_checksum: int) -> bool:
-    """Verify data integrity using 16-bit Internet Checksum. Returns True if valid, False if bit errors detected."""
-    if not isinstance(expected_checksum, int) or not (0 <= expected_checksum <= 0xFFFF):
-        return False
-    return compute_internet_checksum(data) == expected_checksum
 
 
 # =====================================================================

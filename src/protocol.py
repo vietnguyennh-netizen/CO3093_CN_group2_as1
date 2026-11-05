@@ -7,9 +7,7 @@ HEADER_FORMAT = "!2sBBBBHI"  # 12 bytes: Magic(2s), Ver(B), Type(B), Flags(B), S
 HEADER_SIZE = struct.calcsize(HEADER_FORMAT)
 # Flags 
 FLAG_RELIABLE = 0x01  # Bit 0 (0000 0001): Gói cần ACK & Retransmit (cho UDP)
-FLAG_EOM      = 0x02  # Bit 1 (0000 0010): End-of-Message (Gói cuối của file/tin nhắn)
 FLAG_ENC      = 0x04  # Bit 2 (0000 0100): Payload đã được mã hóa AES
-FLAG_BIN      = 0x08  # Bit 3 (0000 1000): Payload là dữ liệu nhị phân (Binary)
 
 # Connection Group
 MSG_CONNECT   = 0x01
