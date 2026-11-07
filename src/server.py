@@ -261,7 +261,7 @@ class Server:
             if old:
                 self.by_sid.pop(old["sid"], None)
             self.sessions[name] = {"link": link, "sid": sid, "udp": None, "status": "online",
-                                   "since": time.time(), "ip": peer[0]}
+                                   "since": time.time(), "ip": peer[0], 'port': peer[1]}
             self.by_sid[sid] = name
         if old:                                              # same account logged in elsewhere / crashed
             old["link"].send(P.MSG_ERROR, {"code": "kicked", "detail": "logged in from another location"})
