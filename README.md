@@ -21,13 +21,6 @@ Everything is encrypted with AES-256-GCM (both channels). The UI is plain HTML +
 ### Environment Setup
 
 Create and activate a virtual environment (`venv`) to ensure smooth execution on both macOS and Windows without environment permission conflicts.
-Run these commands from the project root directory, the directory that contains
-`requirements.txt`. If your terminal is one level above the project folder,
-enter the project folder first:
-
-```bash
-cd CO3093_CN_group2_as1-main
-```
 
 #### **On macOS / Linux:**
 
@@ -59,19 +52,14 @@ pip install -r requirements.txt
 
 ## 2. Quick Start / How to Run
 
-Open **three separate terminal windows** inside the project root directory.
-Activate the existing `venv` in each terminal, then enter the `src` folder
-before running the commands below:
+Open **three separate terminal windows** inside the project root directory (make sure your `venv` is activated in each terminal) then cd into the project folder (src) and run the following commands:
 
 ```bash
-cd src
-
 # Terminal 1: Start Server (same port opened for both TCP & UDP)
 python server.py --port 9000 --key "my shared secret"
 
 # Terminal 2: Start Client A
 python client.py --server 127.0.0.1:9000 --key "my shared secret" --ui-port 8080
-python client.py --server 192.168.1.104:9000 --key "my shared secret" --ui-port 8080
 
 # Terminal 3: Start Client B (different UI port)
 python client.py --server 127.0.0.1:9000 --key "my shared secret" --ui-port 8081
