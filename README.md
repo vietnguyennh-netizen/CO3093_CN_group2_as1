@@ -21,6 +21,13 @@ Everything is encrypted with AES-256-GCM (both channels). The UI is plain HTML +
 ### Environment Setup
 
 Create and activate a virtual environment (`venv`) to ensure smooth execution on both macOS and Windows without environment permission conflicts.
+Run these commands from the project root directory, the directory that contains
+`requirements.txt`. If your terminal is one level above the project folder,
+enter the project folder first:
+
+```bash
+cd CO3093_CN_group2_as1_main
+```
 
 #### **On macOS / Linux:**
 
