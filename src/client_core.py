@@ -22,14 +22,7 @@ import threading
 import time
 
 import protocol as P
-from crypto import (
-    Cipher,
-    CryptoError,
-    generate_x25519_keypair,
-    compute_x25519_shared_secret,
-    compute_psk_auth,
-    verify_psk_auth,
-)
+from crypto import Cipher, CryptoError
 from transport import Endpoint, TcpLink
 
 log = logging.getLogger("vc.client")
@@ -234,29 +227,13 @@ class ClientCore:
             sock = socket.create_connection(self.server, timeout=6)
         except OSError:
             return False, "Cannot reach the server (is it running? is the address right?)"
-        self.cipher = Cipher(self.key, is_server=False)
         link, reply = TcpLink(sock, self.cipher), None
         try:
             sock.settimeout(8)
-            eph_priv, eph_pub_bytes = generate_x25519_keypair()
-            auth_tag = compute_psk_auth(self.key, b"CLIENT:", eph_pub_bytes)
-            link.send(P.MSG_CONNECT, {
-                "client": "vc-python/1.0",
-                "eph_pub": eph_pub_bytes.hex(),
-                "auth": auth_tag,
-            })
-            mtype, plain = link.recv()
+            link.send(P.MSG_CONNECT, {"client": "vc-python/1.0"})
+            mtype, _ = link.recv()
             if mtype != P.MSG_CONN_OK:
                 raise ValueError("unexpected handshake reply")
-            conn_ok = P.decode_json(plain)
-            if "eph_pub" in conn_ok:
-                s_pub_bytes = bytes.fromhex(conn_ok["eph_pub"])
-                s_auth = conn_ok.get("auth", "")
-                if not verify_psk_auth(self.key, b"SERVER:", s_pub_bytes, s_auth, extra=eph_pub_bytes):
-                    raise CryptoError("server auth verification failed (possible MitM)")
-                shared_secret = compute_x25519_shared_secret(eph_priv, s_pub_bytes)
-                self.cipher.rekey(shared_secret)
-
             link.send(P.MSG_LOGIN, {"username": self.creds[0], "password": self.creds[1]})
             mtype, plain = link.recv()
             reply = P.decode_json(plain)

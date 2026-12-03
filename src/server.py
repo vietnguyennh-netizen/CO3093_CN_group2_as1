@@ -29,13 +29,7 @@ import threading
 import time
 
 import protocol as P
-from crypto import (
-    CryptoError,
-    generate_x25519_keypair,
-    compute_x25519_shared_secret,
-    compute_psk_auth,
-    verify_psk_auth,
-)
+from crypto import CryptoError
 from transport import Endpoint, TcpLink
 
 log = logging.getLogger("vc.server")
@@ -80,7 +74,6 @@ class UserDB:
 
 class Server:
     def __init__(self, host="0.0.0.0", port=9000, key="vc-demo-key", db_path="users.json", loss=0.0):
-        self.key = key
         self.db = UserDB(db_path)
         self.lock = threading.RLock()
         self.sessions = {}      # username -> {"link": TcpLink, "sid", "udp": Channel|None, "status", "since", "ip"}
@@ -180,7 +173,7 @@ class Server:
                              daemon=True).start()
 
     def _tcp_session(self, conn, addr):
-        link, name = TcpLink(conn, self.ep.cipher.clone()), None
+        link, name = TcpLink(conn, self.ep.cipher), None
         try:
             conn.settimeout(10)                              # a client must log in within 10 s
             while True:
@@ -197,27 +190,8 @@ class Server:
                 if name is None:                             # ---- not logged in yet
                     if mtype == P.MSG_CONNECT:
                         log.info("TCP connection from %s:%d (client=%s)", addr[0], addr[1], b.get("client"))
-                        resp = {"server_time": time.time(), "proto": P.VERSION,
-                                "udp_port": self.ep.port}
-                        shared_secret = None
-                        if "eph_pub" in b:
-                            try:
-                                c_pub_bytes = bytes.fromhex(b["eph_pub"])
-                                c_auth = b.get("auth", "")
-                                if not verify_psk_auth(self.key, b"CLIENT:", c_pub_bytes, c_auth):
-                                    raise CryptoError("client PSK auth failed (MitM or wrong key)")
-                                s_priv, s_pub_bytes = generate_x25519_keypair()
-                                s_auth = compute_psk_auth(self.key, b"SERVER:", s_pub_bytes, extra=c_pub_bytes)
-                                shared_secret = compute_x25519_shared_secret(s_priv, c_pub_bytes)
-                                resp["eph_pub"] = s_pub_bytes.hex()
-                                resp["auth"] = s_auth
-                            except Exception as e:
-                                log.warning("Handshake crypto error from %s:%d: %s", addr[0], addr[1], e)
-                                link.abort()
-                                break
-                        link.send(P.MSG_CONN_OK, resp)
-                        if shared_secret is not None:
-                            link.cipher.rekey(shared_secret)
+                        link.send(P.MSG_CONN_OK, {"server_time": time.time(), "proto": P.VERSION,
+                                                  "udp_port": self.ep.port})
                     elif mtype == P.MSG_LOGIN:
                         res = self.tcp_login(b, addr, link)
                         if isinstance(res, str):
