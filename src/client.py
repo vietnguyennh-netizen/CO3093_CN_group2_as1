@@ -42,10 +42,6 @@ def main():
 
     core = ClientCore(server, a.key, a.download_dir or f"downloads-{a.ui_port}", a.loss)
     web_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "web")
-    if not os.path.isdir(web_dir):
-        alt = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "web")
-        if os.path.isdir(alt):
-            web_dir = alt
     try:
         ui = WebUI(core, a.ui_host, a.ui_port, web_dir)
     except OSError as e:
@@ -66,4 +62,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-    # tui muốn lấy huy hiệu YOLO 

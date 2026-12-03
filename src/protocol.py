@@ -16,7 +16,6 @@ MSG_CONNECT   = 0x01
 MSG_CONN_OK   = 0x02
 MSG_QUIT      = 0x03
 MSG_ERROR     = 0x04
-MSG_ACK       = 0x05
 
 # Login Group
 MSG_LOGIN     = 0x10
